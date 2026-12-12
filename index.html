@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="가족 영상">
 <meta name="referrer" content="no-referrer">
 <title>우리 가족 영상</title>
-<link rel="manifest" href="">
-<link rel="apple-touch-icon" href="">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root { --bg:#fff8f0; --card:#fff; --ink:#2b2420; --muted:#7a6d64; --main:#ff6b4a; --main2:#e8502f; --line:#eadfd5; --ok:#2e9b5f; --bad:#d23c3c; }
   * { box-sizing: border-box; }
@@ -496,21 +496,10 @@ function showDone(pub, res, plan) {
     jobBar());
 }
 
-// ── 홈 화면 아이콘 · manifest ──
-function icon() {
-  const c = el('canvas', { width: 192, height: 192 }), g = c.getContext('2d');
-  g.fillStyle = '#ff6b4a'; g.fillRect(0, 0, 192, 192);
-  g.font = '112px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🎬', 96, 104);
-  const src = c.toDataURL('image/png'), base = location.href.split(/[?#]/)[0];
-  document.querySelector('link[rel=apple-touch-icon]').href = src;
-  const man = { name: '우리 가족 영상', short_name: '가족 영상', start_url: base, scope: base, display: 'standalone',
-                background_color: '#fff8f0', theme_color: '#ff6b4a', icons: [{ src, sizes: '192x192', type: 'image/png' }] };
-  document.querySelector('link[rel=manifest]').href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(man));
-}
-
 if (typeof document !== 'undefined' && document.getElementById('app')) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && job && shown.startsWith('wait')) poll(); });
-  icon(); boot();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  boot();
 }
 </script>
 </body>
