@@ -32,8 +32,8 @@
   .danger { background: #fff; border-color: var(--bad); color: var(--bad); }
   .small { min-height: 44px; font-size: 16px; font-weight: 500; }
   .row { display: flex; gap: 10px; } .row > * { flex: 1; }
-  input, textarea { width: 100%; font: inherit; padding: 14px; border-radius: 14px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
-  input:focus, textarea:focus { outline: none; border-color: var(--main); }
+  input, textarea, select { width: 100%; font: inherit; padding: 14px; border-radius: 14px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--main); }
   .err { color: var(--bad); min-height: 1.5em; }
   .errbox { background: #fff0ee; border: 2px solid #f5c2ba; border-radius: 14px; padding: 14px; white-space: pre-wrap; word-break: break-word; }
   .box { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
@@ -157,6 +157,11 @@ async function dispatch(id, step) {
 async function readJson(id, path) {
   const b = await gh('GET', `/contents/jobs/${id}/${path}?ref=${encodeURIComponent(ref(id))}`, null, RAW);
   return b && JSON.parse(await b.text());
+}
+// 내 음악 목록 (music/tracks.json · 이 기능 전에 만든 작업 브랜치에는 없어서 [])
+async function readTracks(id) {
+  const b = await gh('GET', `/contents/music/tracks.json?ref=${encodeURIComponent(ref(id))}`, null, RAW);
+  return b ? JSON.parse(await b.text()) : [];
 }
 async function putJson(id, path, obj) {
   const url = `/contents/jobs/${id}/${path}`;
@@ -368,7 +373,7 @@ async function poll() {
   try {
     if (c.screen === 'error') showError(c.msg, c.step);
     else if (c.screen === 'questions') showQuestions(await readJson(id, 'questions.json'));
-    else if (c.screen === 'options') showOptions(await readJson(id, 'options.json'));
+    else if (c.screen === 'options') showOptions(await readJson(id, 'options.json'), await readTracks(id));
     else showDone(c.screen === 'published', await readJson(id, 'result.json'), await readJson(id, 'plan.json'));
   } catch (e) { shown = ''; banner(e.message, poll); }
 }
@@ -433,14 +438,25 @@ function showQuestions(Q) {
 }
 
 // ── 3. 스타일 3안 ──
-function showOptions(O) {
+function showOptions(O, tracks = []) {
+  const music = el('select', {}, el('option', { value: '' }, '자동 (스타일에 맞춰)'), tracks.map(t => el('option', { value: t.id }, `${t.name} — ${t.mood}`)));
+  const player = el('audio', { controls: true, hidden: true });
+  const hear = el('button', { class: 'small', onclick: async () => {   // 미리 듣기 — 비공개 저장소라 키로 받아 붙인다
+    const t = tracks.find(t => t.id === music.value); if (!t) return;
+    hear.disabled = true;
+    try { const b = await gh('GET', `/contents/music/${t.file}?ref=${encodeURIComponent(ref(job))}`, null, RAW);
+          player.src = URL.createObjectURL(new Blob([b], { type: 'audio/mp4' })); player.hidden = false; player.play().catch(() => {}); }
+    catch (e) { fail(e); } finally { hear.disabled = false; }
+  } }, '▶ 미리 듣기');
+  music.onchange = () => { player.pause(); player.hidden = true; hear.hidden = !music.value; };
+  hear.hidden = true;
   const order = O.options.map((o, i) => [o, i]).sort((a, b) => b[0].recommended - a[0].recommended);
   const cards = order.map(([o, i]) => {
     const [name, emo] = STYLE[o.style] || [o.style, '🎞️'];
     const title = el('input', { type: 'text', maxlength: 100 }); title.value = o.title;
     async function choose() {
       document.querySelectorAll('.opt button').forEach(b => b.disabled = true);
-      try { await putJson(job, 'choice.json', { option: i, title: title.value.trim() }); await dispatch(job, 'make'); shown = ''; poll(); }
+      try { await putJson(job, 'choice.json', { option: i, title: title.value.trim(), track: music.value }); await dispatch(job, 'make'); shown = ''; poll(); }
       catch (e) { document.querySelectorAll('.opt button').forEach(b => b.disabled = false); banner(e.message, choose); }
     }
     const n = o.scenes.reduce((a, sc) => a + sc.photos.length, 0), shots = o.scenes.filter(sc => sc.photos.length);
@@ -448,7 +464,7 @@ function showOptions(O) {
     return el('div', { class: 'opt' + (o.recommended ? ' rec' : '') },
       o.recommended && el('span', { class: 'badge' }, '⭐ 추천'),
       el('h2', {}, `${emo} ${name}`), o.reason && el('p', {}, o.reason),
-      el('p', { class: 'muted' }, `장면 ${o.scenes.length}개 · 사진 ${n}장 · 음악: ${MUSIC[o.music] || o.music}`),
+      el('p', { class: 'muted' }, `장면 ${o.scenes.length}개 · 사진 ${n}장 · 자동 음악: ${MUSIC[o.music] || o.music}`),
       el('div', { class: 'thumbs' }, shots.map(sc => repoImg(sc.photos[0]))),
       el('label', {}, '영상 제목 (고칠 수 있어요)', title),
       el('details', {}, el('summary', {}, '장면 글자 보기'), o.scenes.map((sc, k) => el('div', { class: 'scene' },
@@ -456,7 +472,8 @@ function showOptions(O) {
         el('span', {}, `${k + 1}. ${sc.kind ? [what(sc), sc.caption].filter(Boolean).join(' — ') : [sc.heading, sc.caption].filter(Boolean).join(' — ') || '(글자 없음)'}`)))),
       el('button', { class: o.recommended ? 'primary' : '', onclick: choose }, '이걸로 만들기'));
   });
-  screen(el('h1', {}, '어떤 느낌으로 만들까요?'), el('p', { class: 'muted' }, '세 가지 안 중 하나를 골라 주세요. 만드는 데 3~5분 걸려요.'), cards, jobBar());
+  screen(el('h1', {}, '어떤 느낌으로 만들까요?'), el('p', { class: 'muted' }, '세 가지 안 중 하나를 골라 주세요. 만드는 데 3~5분 걸려요.'),
+    tracks.length > 0 && el('div', { class: 'box' }, el('label', {}, '배경음악', music), hear, player), cards, jobBar());
 }
 
 // ── 4. 완성 · 공개 ──
