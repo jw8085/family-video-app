@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff6b4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="가족 영상">
+<meta name="referrer" content="no-referrer">
+<title>우리 가족 영상</title>
+<link rel="manifest" href="">
+<link rel="apple-touch-icon" href="">
+<style>
+  :root { --bg:#fff8f0; --card:#fff; --ink:#2b2420; --muted:#7a6d64; --main:#ff6b4a; --main2:#e8502f; --line:#eadfd5; --ok:#2e9b5f; --bad:#d23c3c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font: 18px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+         padding: max(16px, env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
+  main { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font-size: 26px; margin: 8px 0 0; line-height: 1.3; }
+  h2 { font-size: 22px; margin: 0; line-height: 1.35; }
+  p, ol { margin: 0; } ol { padding-left: 22px; } li { margin: 4px 0; }
+  .muted { color: var(--muted); font-size: 16px; }
+  button, .btn { min-height: 52px; padding: 12px 18px; border-radius: 14px; border: 2px solid var(--line); background: var(--card);
+         color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; display: block; }
+  button:disabled { opacity: .45; }
+  .primary { background: var(--main); border-color: var(--main); color: #fff; }
+  .primary:active { background: var(--main2); }
+  .big { min-height: 72px; font-size: 22px; }
+  .ghost { background: transparent; }
+  .danger { background: #fff; border-color: var(--bad); color: var(--bad); }
+  .small { min-height: 44px; font-size: 16px; font-weight: 500; }
+  .row { display: flex; gap: 10px; } .row > * { flex: 1; }
+  input, textarea { width: 100%; font: inherit; padding: 14px; border-radius: 14px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
+  input:focus, textarea:focus { outline: none; border-color: var(--main); }
+  .err { color: var(--bad); min-height: 1.5em; }
+  .errbox { background: #fff0ee; border: 2px solid #f5c2ba; border-radius: 14px; padding: 14px; white-space: pre-wrap; word-break: break-word; }
+  .box { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #eee; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo { width: 100%; min-height: 120px; max-height: 50vh; object-fit: contain; border-radius: 16px; background: #000; }
+  .q { background: var(--card); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; border: 2px solid var(--line); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 48px; border-radius: 24px; padding: 8px 18px; font-weight: 500; }
+  .step { color: var(--main2); font-weight: 700; }
+  .opt { position: relative; background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .opt.rec { border-color: var(--main); box-shadow: 0 4px 18px rgba(255,107,74,.18); }
+  .badge { position: absolute; top: -12px; right: 14px; background: var(--main); color: #fff; font-size: 15px; font-weight: 700; padding: 3px 12px; border-radius: 12px; }
+  .thumbs { display: flex; gap: 6px; overflow-x: auto; } .thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; flex: none; background: #eee; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 16px; color: var(--muted); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 16px; min-height: 40px; display: flex; align-items: center; }
+  .scene { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 15px; }
+  .scene img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #eee; }
+  .progress { height: 18px; background: var(--line); border-radius: 9px; overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--main); transition: width .3s; }
+  .spin { width: 56px; height: 56px; border: 6px solid var(--line); border-top-color: var(--main); border-radius: 50%; animation: rot 1s linear infinite; margin: 24px auto 0; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .sheet { width: 100%; border-radius: 16px; background: #eee; min-height: 120px; }
+  .title { font-size: 20px; font-weight: 700; }
+  .jobs { display: flex; flex-direction: column; gap: 8px; }
+  #banner { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; background: #2b2420; color: #fff;
+            border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; z-index: 10; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  #banner button { min-height: 48px; }
+  #banner .ghost { color: #fff; border-color: #6d625b; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="banner" hidden role="alert"></div>
+<script>
+'use strict';
+// ── 핵심 (화면 없이도 돈다 — node 시험이 이 부분을 쓴다) ──
+const REPO = 'jw8085/family-video', API = 'https://api.github.com/repos/' + REPO;
+const STAGE = { ask: 'questions', recommend: 'options', make: 'uploaded', publish: 'published' };
+const ORDER = ['photos', 'questions', 'options', 'uploaded', 'published'];
+const STALL = '작업이 중간에 멈췄어요. «다시 시도»를 눌러 주세요.';
+const MAX = 24;
+let token = '';
+
+async function gh(method, path, body, accept) {
+  let r;
+  try {
+    r = await fetch(API + path, { method, cache: 'no-store', body: body ? JSON.stringify(body) : undefined,
+      headers: { Authorization: 'Bearer ' + token, Accept: accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
+                 ...(body ? { 'Content-Type': 'application/json' } : {}) } });
+  } catch (_) { throw new Error('인터넷에 연결하지 못했어요. 연결을 확인해 주세요.'); }
+  if (r.status === 404 && method === 'GET') return null;
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    const msg = r.status === 401 ? '키가 맞지 않거나 만료됐어요. «키 지우기» 후 새 키를 넣어 주세요.'
+              : r.status === 403 ? '키에 권한이 부족해요. Contents·Actions 를 «읽기와 쓰기»로 했는지 확인해 주세요.'
+              : `GitHub 오류 (${r.status}) ${d.message || ''}`;
+    throw Object.assign(new Error(msg), { status: r.status });
+  }
+  if (r.status === 204 || r.status === 205) return null;
+  return accept === RAW ? r.blob() : r.json();
+}
+const RAW = 'application/vnd.github.raw+json';
+const ref = id => 'job/' + id;
+const b64text = s => { let b = ''; for (const c of new TextEncoder().encode(s)) b += String.fromCharCode(c); return btoa(b); };
+
+function newId(d = new Date()) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}-` + Math.random().toString(36).slice(2, 6).padEnd(4, '0');
+}
+// 사진(base64 JPEG)들을 job/<id> 브랜치에 커밋 하나로 올린다: blob → tree → commit → ref
+async function createJob(id, photos, onProgress) {
+  const head = (await gh('GET', '/git/ref/heads/main')).object.sha;
+  const base = (await gh('GET', '/git/commits/' + head)).tree.sha;
+  const tree = [];
+  for (let i = 0; i < photos.length; i++) {
+    const { sha } = await gh('POST', '/git/blobs', { content: photos[i], encoding: 'base64' });
+    tree.push({ path: `jobs/${id}/photos/p${String(i + 1).padStart(2, '0')}.jpg`, mode: '100644', type: 'blob', sha });
+    onProgress && onProgress(i + 1, photos.length);
+  }
+  const t = await gh('POST', '/git/trees', { base_tree: base, tree });
+  const c = await gh('POST', '/git/commits', { message: `${id} 사진 ${photos.length}장`, tree: t.sha, parents: [head] });
+  await gh('POST', '/git/refs', { ref: 'refs/heads/' + ref(id), sha: c.sha });
+}
+async function dispatch(id, step) {
+  await gh('POST', '/actions/workflows/job.yml/dispatches', { ref: ref(id), inputs: { job: id, step } });
+  store.set('fv_pend_' + id, JSON.stringify({ step, t: Date.now() }));
+}
+async function readJson(id, path) {
+  const b = await gh('GET', `/contents/jobs/${id}/${path}?ref=${encodeURIComponent(ref(id))}`, null, RAW);
+  return b && JSON.parse(await b.text());
+}
+async function putJson(id, path, obj) {
+  const url = `/contents/jobs/${id}/${path}`;
+  const cur = await gh('GET', `${url}?ref=${encodeURIComponent(ref(id))}`);   // 이미 있으면 sha 가 있어야 덮어쓴다
+  await gh('PUT', url, { message: `${id} ${path}`, content: b64text(JSON.stringify(obj)), branch: ref(id), ...(cur ? { sha: cur.sha } : {}) });
+}
+async function latestRun(id) {
+  const d = await gh('GET', `/actions/runs?branch=${encodeURIComponent(ref(id))}&per_page=1`);
+  const r = d && d.workflow_runs && d.workflow_runs[0];
+  return r ? { step: String(r.display_title || '').split(' ')[1], status: r.status, conclusion: r.conclusion, created: r.created_at } : null;
+}
+async function listJobs() {
+  const refs = (await gh('GET', '/git/matching-refs/heads/job/')) || [];
+  return refs.map(r => r.ref.slice('refs/heads/job/'.length)).sort().reverse();
+}
+async function deleteJob(id) { await gh('DELETE', '/git/refs/heads/' + ref(id)); store.del('fv_pend_' + id); store.del('fv_ans_' + id); }
+
+// 상태(state.json) · 마지막 실행 · 방금 보낸 단계로 보여 줄 화면을 정한다
+function decide(st, run, pend, now) {
+  const stage = (st && st.stage) || 'photos';
+  const reached = s => ORDER.indexOf(stage) >= ORDER.indexOf(STAGE[s]);
+  if (pend && (reached(pend.step) || now - pend.t > 30 * 60000)) pend = null;
+  const fresh = pend && run && run.step === pend.step && Date.parse(run.created) > pend.t - 60000;
+  if (run && run.status !== 'completed') return { screen: 'wait', step: run.step };
+  if (pend && !fresh && now - pend.t < 120000) return { screen: 'wait', step: pend.step };      // 실행이 아직 목록에 안 보임
+  if (fresh && run.conclusion === 'success') return { screen: 'wait', step: pend.step };         // 결과 커밋이 아직 안 보임
+  if (st && st.error) return { screen: 'error', step: st.step, msg: st.error };
+  if (pend) return { screen: 'error', step: pend.step, msg: STALL };
+  if (run && run.conclusion !== 'success' && !reached(run.step)) return { screen: 'error', step: run.step, msg: STALL };
+  if (stage === 'photos') return { screen: 'error', step: 'ask', msg: '사진은 올라갔는데 다음 단계가 시작되지 않았어요. «다시 시도»를 눌러 주세요.' };
+  return { screen: stage };
+}
+async function check(id) {
+  const [st, run] = await Promise.all([readJson(id, 'state.json'), latestRun(id)]);
+  return { st, run, ...decide(st, run, JSON.parse(store.get('fv_pend_' + id) || 'null'), Date.now()) };
+}
+const store = { get: k => localStorage.getItem(k), set: (k, v) => localStorage.setItem(k, v), del: k => localStorage.removeItem(k) };
+
+// ── 화면 ──
+const STYLE = { crayon_gallery: ['크레용 갤러리', '🖍️'], polaroid_album: ['폴라로이드 앨범', '📸'], cinema_film: ['시네마 필름', '🎬'],
+                minimal_wall: ['미니멀 벽', '🖼️'], storybook: ['동화책', '📖'] };
+const MUSIC = { pop: '신나는 팝', study: '잔잔한 피아노', tale: '동화 같은', calm: '차분한', cinema: '영화 같은', groove: '흥겨운 리듬' };
+const WAIT = { ask: ['사진을 살펴보고 있어요', '사진마다 여쭤볼 질문을 만들고 있어요. 2~3분 걸려요.'],
+               recommend: ['어울리는 스타일을 고르고 있어요', '답해 주신 내용으로 세 가지 안을 만들고 있어요. 2~3분 걸려요.'],
+               make: ['영상을 만들고 있어요', '3~5분쯤 걸려요. 폰 화면을 꺼도 계속 만들어요.'],
+               publish: ['공개로 바꾸고 있어요', '1분쯤 걸려요.'] };
+let job = '', shown = '', timer = null;
+const imgs = new Map();
+
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat(2)) if (c != null && c !== false && c !== '') e.append(c instanceof Node ? c : String(c));
+  return e;
+}
+function screen(...kids) { clearTimeout(timer); document.getElementById('app').replaceChildren(...kids.flat().filter(Boolean)); window.scrollTo(0, 0); }
+function banner(msg, retry) {
+  const b = document.getElementById('banner');
+  b.replaceChildren(el('p', {}, msg), el('div', { class: 'row' },
+    retry && el('button', { class: 'primary', onclick: () => { b.hidden = true; retry(); } }, '다시 시도'),
+    el('button', { class: 'ghost', onclick: () => { b.hidden = true; } }, '닫기')));
+  b.hidden = false;
+}
+const fail = e => banner(e.message);
+// 비공개 저장소의 사진은 키가 있어야 받을 수 있어서 직접 받아 붙인다
+function repoImg(path, cls) {
+  const i = el('img', { class: cls || '', alt: '' }), key = job + '/' + path;
+  if (!imgs.has(key)) imgs.set(key, gh('GET', `/contents/jobs/${job}/${path}?ref=${encodeURIComponent(ref(job))}`, null, RAW)
+                                      .then(b => b && URL.createObjectURL(b)).catch(() => null));
+  imgs.get(key).then(u => { if (u) i.src = u; });
+  return i;
+}
+function jobBar() {
+  return el('div', { class: 'row' },
+    el('button', { class: 'ghost small', onclick: home }, '← 처음으로'),
+    el('button', { class: 'ghost small', onclick: remove }, '이 작업 지우기'));
+}
+async function remove() {
+  if (!confirm('이 작업을 지울까요?\n올린 사진과 질문·답이 모두 지워져요. 유튜브에 올린 영상은 지워지지 않아요.')) return;
+  try { await deleteJob(job); store.del('fv_job'); job = ''; home(); } catch (e) { fail(e); }
+}
+
+function boot() {
+  token = store.get('fv_token') || '';
+  if (!token) return showToken();
+  job = store.get('fv_job') || '';
+  job ? openJob(job) : home();
+}
+
+function showToken(msg) {
+  shown = 'token';
+  const inp = el('input', { type: 'password', autocomplete: 'off', placeholder: 'github_pat_…', 'aria-label': 'GitHub 키' });
+  const err = el('p', { class: 'err' }, msg || '');
+  const btn = el('button', { class: 'primary', onclick: save }, '저장하고 시작');
+  async function save() {
+    token = inp.value.trim(); if (!token) return;
+    btn.disabled = true; err.textContent = '확인 중…';
+    try {
+      if (!(await gh('GET', ''))) throw new Error('이 키로는 family-video 저장소를 볼 수 없어요. 저장소 선택을 확인해 주세요.');
+      store.set('fv_token', token); boot();
+    } catch (e) { token = ''; btn.disabled = false; err.textContent = e.message; }
+  }
+  screen(el('h1', {}, '🎬 우리 가족 영상'),
+    el('p', {}, '처음 한 번만 GitHub 키를 넣어 주세요. 이 폰에만 저장돼요.'),
+    el('div', { class: 'box' }, el('p', { class: 'title' }, '키 만드는 법'),
+      el('ol', {},
+        el('li', {}, el('a', { href: 'https://github.com/settings/personal-access-tokens/new', target: '_blank', rel: 'noopener' }, 'GitHub 새 키 만들기'), ' 화면을 열어요 (jw8085 로 로그인).'),
+        el('li', {}, '이름을 적고, 만료일을 골라요.'),
+        el('li', {}, 'Repository access 에서 «Only select repositories» → ', el('b', {}, 'jw8085/family-video'), ' 하나만 골라요.'),
+        el('li', {}, 'Permissions 에서 ', el('b', {}, 'Contents'), ' 와 ', el('b', {}, 'Actions'), ' 를 «Read and write» 로 바꿔요.'),
+        el('li', {}, '«Generate token» 을 누르고, 나온 키를 복사해 아래에 붙여 넣어요.'))),
+    inp, btn, err);
+}
+
+async function home() {
+  job = ''; store.del('fv_job'); shown = 'home';
+  const list = el('div', { class: 'jobs' }, el('p', { class: 'muted' }, '불러오는 중…'));
+  const files = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: e => { pick([...e.target.files]); e.target.value = ''; } });
+  screen(el('h1', {}, '🎬 우리 가족 영상'),
+    el('p', { class: 'muted' }, `사진을 고르면 몇 가지 여쭤본 뒤 영상을 만들어 유튜브에 비공개로 올려요. 한 영상에 ${MAX}장까지예요.`),
+    files, el('button', { class: 'primary big', onclick: () => files.click() }, '📷 사진 골라 새 영상 만들기'),
+    el('h2', {}, '지난 작업'), list,
+    el('button', { class: 'ghost small', onclick: () => { if (confirm('이 폰에 저장된 GitHub 키를 지울까요?')) { store.del('fv_token'); token = ''; showToken(); } } }, '키 지우기'));
+  try {
+    const ids = await listJobs();
+    list.replaceChildren(...(ids.length ? ids.map(id => el('button', { class: 'small', onclick: () => openJob(id) }, label(id) + ' — 이어 하기'))
+                                         : [el('p', { class: 'muted' }, '아직 없어요.')]));
+  } catch (e) { list.replaceChildren(el('p', { class: 'errbox' }, e.message)); }
+}
+const label = id => { const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(id); return m ? `${+m[2]}월 ${+m[3]}일 ${m[4]}:${m[5]}` : id; };
+
+// ── 1. 사진 고르기 · 올리기 ──
+function pick(fs) {
+  fs = fs.slice(0, MAX);
+  if (!fs.length) return;
+  shown = 'pick';
+  const bar = el('i'), info = el('p', { class: 'muted' }, `사진 ${fs.length}장을 골랐어요.`);
+  const go = el('button', { class: 'primary big', onclick: send }, '올리고 시작하기');
+  async function send() {
+    go.disabled = true;
+    try {
+      info.textContent = '사진을 줄이는 중…';
+      const photos = [];
+      for (const f of fs) photos.push(await shrink(f));
+      const id = newId();
+      await createJob(id, photos, (n, t) => { info.textContent = `사진 올리는 중 ${n} / ${t}`; bar.style.width = (n / t * 100) + '%'; });
+      job = id; store.set('fv_job', id);
+      await dispatch(id, 'ask');
+      poll();
+    } catch (e) { go.disabled = false; info.textContent = ''; banner(e.message, send); }
+  }
+  screen(el('h1', {}, '이 사진들로 만들까요?'),
+    el('div', { class: 'grid' }, fs.map(f => el('div', { class: 'tile' }, el('img', { src: URL.createObjectURL(f), alt: '' })))),
+    fs.length === MAX && el('p', { class: 'muted' }, `${MAX}장까지만 써요.`),
+    el('div', { class: 'progress' }, bar), info, go,
+    el('button', { class: 'ghost', onclick: home }, '다시 고르기'));
+}
+// 긴 변 1600px JPEG 로 다시 그린다 — 사진 회전은 바로잡히고 위치(GPS) 같은 EXIF 정보는 남지 않는다
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(`«${file.name}» 사진을 읽지 못했어요.`)); i.src = url; });
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = el('canvas', { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// ── 진행 확인 (5초마다) ──
+async function openJob(id) { job = id; store.set('fv_job', id); shown = ''; poll(); }
+async function poll() {
+  clearTimeout(timer);
+  const id = job;
+  if (!id) return;
+  let c;
+  try { c = await check(id); }
+  catch (e) { if (id === job) { banner(e.message + ' (잠시 뒤 저절로 다시 해 봐요)'); timer = setTimeout(poll, 5000); } return; }
+  if (id !== job) return;
+  if (c.st == null && c.run == null && !(await gh('GET', '/git/ref/heads/' + ref(id)).catch(() => 1))) { banner('이 작업을 찾을 수 없어요.'); return home(); }
+  const key = c.screen + ':' + (c.step || '');
+  if (c.screen === 'wait') { if (shown !== key) showWait(c.step); shown = key; timer = setTimeout(poll, 5000); return; }
+  if (shown === key) return;
+  shown = key;
+  try {
+    if (c.screen === 'error') showError(c.msg, c.step);
+    else if (c.screen === 'questions') showQuestions(await readJson(id, 'questions.json'));
+    else if (c.screen === 'options') showOptions(await readJson(id, 'options.json'));
+    else showDone(c.screen === 'published', await readJson(id, 'result.json'), await readJson(id, 'plan.json'));
+  } catch (e) { shown = ''; banner(e.message, poll); }
+}
+
+function showWait(step) {
+  const [h, p] = WAIT[step] || ['진행 중이에요', '잠시만 기다려 주세요.'];
+  const t0 = Date.now(), el2 = el('p', { class: 'muted' });
+  screen(el('div', { class: 'spin' }), el('h1', {}, h), el('p', {}, p), el2, jobBar());
+  (function tick() { if (document.body.contains(el2)) { el2.textContent = `${Math.floor((Date.now() - t0) / 1000)}초 지났어요`; setTimeout(tick, 1000); } })();
+}
+function showError(msg, step) {
+  const btn = el('button', { class: 'primary', onclick: retry }, '다시 시도');
+  async function retry() {
+    btn.disabled = true;
+    try { await dispatch(job, step); shown = ''; poll(); } catch (e) { btn.disabled = false; fail(e); }
+  }
+  screen(el('h1', {}, '앗, 문제가 생겼어요'), el('p', { class: 'errbox' }, msg || '알 수 없는 오류'), btn, jobBar());
+}
+
+// ── 2. 사진별 질문 ──
+function showQuestions(Q) {
+  const key = 'fv_ans_' + job, total = Q.photos.length + 1;
+  const draft = JSON.parse(store.get(key) || '{}'); draft.a = draft.a || {};
+  let i = Math.min(draft.i || 0, total - 1);
+  const save = () => store.set(key, JSON.stringify({ ...draft, i }));
+  function card() {
+    const last = i === Q.photos.length, item = last ? null : Q.photos[i];
+    const qs = last ? [Q.overall] : item.questions;
+    const vals = last ? (draft.o = draft.o || ['']) : (draft.a[item.photo] = draft.a[item.photo] || qs.map(() => ''));
+    const fields = qs.map((q, k) => {
+      const inp = el('textarea', { rows: 2, placeholder: '직접 적어도 돼요', maxlength: 200 });
+      inp.value = vals[k] || '';
+      inp.oninput = () => { vals[k] = inp.value; save(); };
+      return el('div', { class: 'q' }, el('h2', {}, q.q),
+        q.choices.length > 0 && el('div', { class: 'chips' }, q.choices.map(c => el('button', { class: 'chip', onclick: () => { inp.value = c; inp.oninput(); } }, c))), inp);
+    });
+    screen(el('p', { class: 'step' }, `${i + 1} / ${total}`),
+      item ? repoImg(item.photo, 'photo') : el('h1', {}, '마지막 질문이에요'),
+      fields,
+      el('div', { class: 'row' },
+        el('button', { class: 'ghost', onclick: () => { vals.fill(''); go(1); } }, '건너뛰기'),
+        el('button', { class: 'primary', onclick: () => go(1) }, last ? '다 했어요' : '다음 →')),
+      i > 0 && el('button', { class: 'ghost', onclick: () => go(-1) }, '← 이전 사진'),
+      jobBar());
+  }
+  async function go(d) {
+    if (i + d < total) { i += d; save(); return card(); }
+    const answers = {};
+    for (const p of Q.photos) {
+      const v = draft.a[p.photo] || [];
+      const parts = p.questions.map((q, k) => (v[k] || '').trim() && `${q.q} → ${v[k].trim()}`).filter(Boolean);
+      if (parts.length) answers[p.photo] = parts.join(' / ');
+    }
+    document.querySelectorAll('button').forEach(b => b.disabled = true);
+    try {
+      await putJson(job, 'answers.json', { answers, overall: (draft.o && draft.o[0] || '').trim() });
+      await dispatch(job, 'recommend');
+      store.del(key); shown = ''; poll();
+    } catch (e) { card(); banner(e.message, () => go(d)); }
+  }
+  card();
+}
+
+// ── 3. 스타일 3안 ──
+function showOptions(O) {
+  const order = O.options.map((o, i) => [o, i]).sort((a, b) => b[0].recommended - a[0].recommended);
+  const cards = order.map(([o, i]) => {
+    const [name, emo] = STYLE[o.style] || [o.style, '🎞️'];
+    const title = el('input', { type: 'text', maxlength: 100 }); title.value = o.title;
+    async function choose() {
+      document.querySelectorAll('.opt button').forEach(b => b.disabled = true);
+      try { await putJson(job, 'choice.json', { option: i, title: title.value.trim() }); await dispatch(job, 'make'); shown = ''; poll(); }
+      catch (e) { document.querySelectorAll('.opt button').forEach(b => b.disabled = false); banner(e.message, choose); }
+    }
+    const n = o.scenes.reduce((a, sc) => a + sc.photos.length, 0);
+    return el('div', { class: 'opt' + (o.recommended ? ' rec' : '') },
+      o.recommended && el('span', { class: 'badge' }, '⭐ 추천'),
+      el('h2', {}, `${emo} ${name}`), o.reason && el('p', {}, o.reason),
+      el('p', { class: 'muted' }, `장면 ${o.scenes.length}개 · 사진 ${n}장 · 음악: ${MUSIC[o.music] || o.music}`),
+      el('div', { class: 'thumbs' }, o.scenes.map(sc => repoImg(sc.photos[0]))),
+      el('label', {}, '영상 제목 (고칠 수 있어요)', title),
+      el('details', {}, el('summary', {}, '장면 글자 보기'), o.scenes.map((sc, k) => el('div', { class: 'scene' },
+        repoImg(sc.photos[0]), el('span', {}, `${k + 1}. ${[sc.heading, sc.caption].filter(Boolean).join(' — ') || '(글자 없음)'}`)))),
+      el('button', { class: o.recommended ? 'primary' : '', onclick: choose }, '이걸로 만들기'));
+  });
+  screen(el('h1', {}, '어떤 느낌으로 만들까요?'), el('p', { class: 'muted' }, '세 가지 안 중 하나를 골라 주세요. 만드는 데 3~5분 걸려요.'), cards, jobBar());
+}
+
+// ── 4. 완성 · 공개 ──
+function showDone(pub, res, plan) {
+  res = res || {};
+  const pubBtn = el('button', { class: 'danger', onclick: publish }, '공개로 올리기');
+  async function publish() {
+    if (!confirm('정말 공개로 올릴까요?\n유튜브에서 누구나 이 영상을 볼 수 있게 돼요.')) return;
+    pubBtn.disabled = true;
+    try { await dispatch(job, 'publish'); shown = ''; poll(); } catch (e) { pubBtn.disabled = false; fail(e); }
+  }
+  screen(el('h1', {}, pub ? '공개됐어요 🎉' : '영상이 완성됐어요'),
+    plan && el('p', { class: 'title' }, plan.title),
+    repoImg('out/_sheet.jpg', 'sheet'),
+    res.url && el('a', { class: 'btn primary', href: res.url, target: '_blank', rel: 'noopener' }, pub ? '▶ 유튜브에서 보기' : '▶ 유튜브에서 보기 (비공개)'),
+    res.url && !pub && el('p', { class: 'muted' }, '유튜브 앱에서 먼저 확인하세요. 비공개 영상은 채널 주인 계정으로만 보여요.'),
+    res.dry_run && el('p', { class: 'errbox' }, '시험 모드예요: 유튜브 키(YT_TOKEN_JSON)가 없어서 유튜브에는 올리지 않았어요.'),
+    !pub && pubBtn,
+    el('button', { class: pub ? 'primary' : '', onclick: home }, '새 영상 만들기'),
+    jobBar());
+}
+
+// ── 홈 화면 아이콘 · manifest ──
+function icon() {
+  const c = el('canvas', { width: 192, height: 192 }), g = c.getContext('2d');
+  g.fillStyle = '#ff6b4a'; g.fillRect(0, 0, 192, 192);
+  g.font = '112px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🎬', 96, 104);
+  const src = c.toDataURL('image/png'), base = location.href.split(/[?#]/)[0];
+  document.querySelector('link[rel=apple-touch-icon]').href = src;
+  const man = { name: '우리 가족 영상', short_name: '가족 영상', start_url: base, scope: base, display: 'standalone',
+                background_color: '#fff8f0', theme_color: '#ff6b4a', icons: [{ src, sizes: '192x192', type: 'image/png' }] };
+  document.querySelector('link[rel=manifest]').href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(man));
+}
+
+if (typeof document !== 'undefined' && document.getElementById('app')) {
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && job && shown.startsWith('wait')) poll(); });
+  icon(); boot();
+}
+</script>
+</body>
+</html>
