@@ -77,7 +77,7 @@ const REPO = 'jw8085/family-video', API = 'https://api.github.com/repos/' + REPO
 const STAGE = { ask: 'questions', recommend: 'options', make: 'uploaded', publish: 'published' };
 const ORDER = ['photos', 'questions', 'options', 'uploaded', 'published'];
 const STALL = '작업이 중간에 멈췄어요. «다시 시도»를 눌러 주세요.';
-const MAX = 24;
+const MAX = { shorts: 24, story: 40 };   // 쇼츠(세로·1분 이내) · 일반 영상(가로·앨범처럼)
 let token = '';
 
 async function gh(method, path, body, accept) {
@@ -106,8 +106,8 @@ function newId(d = new Date()) {
   const p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}-` + Math.random().toString(36).slice(2, 6).padEnd(4, '0');
 }
-// 사진(base64 JPEG)들을 job/<id> 브랜치에 커밋 하나로 올린다: blob → tree → commit → ref
-async function createJob(id, photos, onProgress) {
+// 사진(base64 JPEG)들과 format.json 을 job/<id> 브랜치에 커밋 하나로 올린다: blob → tree → commit → ref
+async function createJob(id, photos, onProgress, format = 'shorts') {
   const head = (await gh('GET', '/git/ref/heads/main')).object.sha;
   const base = (await gh('GET', '/git/commits/' + head)).tree.sha;
   const tree = [];
@@ -116,6 +116,8 @@ async function createJob(id, photos, onProgress) {
     tree.push({ path: `jobs/${id}/photos/p${String(i + 1).padStart(2, '0')}.jpg`, mode: '100644', type: 'blob', sha });
     onProgress && onProgress(i + 1, photos.length);
   }
+  const f = await gh('POST', '/git/blobs', { content: b64text(JSON.stringify({ format })), encoding: 'base64' });
+  tree.push({ path: `jobs/${id}/format.json`, mode: '100644', type: 'blob', sha: f.sha });
   const t = await gh('POST', '/git/trees', { base_tree: base, tree });
   const c = await gh('POST', '/git/commits', { message: `${id} 사진 ${photos.length}장`, tree: t.sha, parents: [head] });
   await gh('POST', '/git/refs', { ref: 'refs/heads/' + ref(id), sha: c.sha });
@@ -167,11 +169,12 @@ const store = { get: k => localStorage.getItem(k), set: (k, v) => localStorage.s
 
 // ── 화면 ──
 const STYLE = { crayon_gallery: ['크레용 갤러리', '🖍️'], polaroid_album: ['폴라로이드 앨범', '📸'], cinema_film: ['시네마 필름', '🎬'],
-                minimal_wall: ['미니멀 벽', '🖼️'], storybook: ['동화책', '📖'] };
+                minimal_wall: ['미니멀 벽', '🖼️'], storybook: ['동화책', '📖'],
+                album_book: ['추억 앨범', '📔'], scrapbook: ['스크랩북', '✂️'], film_diary: ['필름 일기', '🎞️'] };
 const MUSIC = { pop: '신나는 팝', study: '잔잔한 피아노', tale: '동화 같은', calm: '차분한', cinema: '영화 같은', groove: '흥겨운 리듬' };
 const WAIT = { ask: ['사진을 살펴보고 있어요', '사진마다 여쭤볼 질문을 만들고 있어요. 2~3분 걸려요.'],
                recommend: ['어울리는 스타일을 고르고 있어요', '답해 주신 내용으로 세 가지 안을 만들고 있어요. 2~3분 걸려요.'],
-               make: ['영상을 만들고 있어요', '3~5분쯤 걸려요. 폰 화면을 꺼도 계속 만들어요.'],
+               make: ['영상을 만들고 있어요', '쇼츠는 3~5분, 일반 영상은 5~10분쯤 걸려요. 폰 화면을 꺼도 계속 만들어요.'],
                publish: ['공개로 바꾸고 있어요', '1분쯤 걸려요.'] };
 let job = '', shown = '', timer = null;
 const imgs = new Map();
@@ -251,7 +254,7 @@ async function home() {
   const list = el('div', { class: 'jobs' }, el('p', { class: 'muted' }, '불러오는 중…'));
   const files = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: e => { pick([...e.target.files]); e.target.value = ''; } });
   screen(el('h1', {}, '🎬 우리 가족 영상'),
-    el('p', { class: 'muted' }, `사진을 고르면 몇 가지 여쭤본 뒤 영상을 만들어 유튜브에 비공개로 올려요. 한 영상에 ${MAX}장까지예요.`),
+    el('p', { class: 'muted' }, `사진을 고르면 몇 가지 여쭤본 뒤 영상을 만들어 유튜브에 비공개로 올려요. 쇼츠는 ${MAX.shorts}장, 일반 영상은 ${MAX.story}장까지예요.`),
     files, el('button', { class: 'primary big', onclick: () => files.click() }, '📷 사진 골라 새 영상 만들기'),
     el('h2', {}, '지난 작업'), list,
     el('button', { class: 'ghost small', onclick: () => { if (confirm('이 폰에 저장된 GitHub 키를 지울까요?')) { store.del('fv_token'); token = ''; showToken(); } } }, '키 지우기'));
@@ -264,12 +267,14 @@ async function home() {
 const label = id => { const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(id); return m ? `${+m[2]}월 ${+m[3]}일 ${m[4]}:${m[5]}` : id; };
 
 // ── 1. 사진 고르기 · 올리기 ──
-function pick(fs) {
-  fs = fs.slice(0, MAX);
-  if (!fs.length) return;
+function pick(all, format = 'shorts') {
+  all = all.slice(0, MAX.story);
+  if (!all.length) return;
   shown = 'pick';
+  const fs = all.slice(0, MAX[format]);
   const bar = el('i'), info = el('p', { class: 'muted' }, `사진 ${fs.length}장을 골랐어요.`);
   const go = el('button', { class: 'primary big', onclick: send }, '올리고 시작하기');
+  const fmt = (f, label) => el('button', { class: 'small' + (format === f ? ' primary' : ''), 'aria-pressed': String(format === f), onclick: () => format !== f && pick(all, f) }, label);
   async function send() {
     go.disabled = true;
     try {
@@ -277,15 +282,16 @@ function pick(fs) {
       const photos = [];
       for (const f of fs) photos.push(await shrink(f));
       const id = newId();
-      await createJob(id, photos, (n, t) => { info.textContent = `사진 올리는 중 ${n} / ${t}`; bar.style.width = (n / t * 100) + '%'; });
+      await createJob(id, photos, (n, t) => { info.textContent = `사진 올리는 중 ${n} / ${t}`; bar.style.width = (n / t * 100) + '%'; }, format);
       job = id; store.set('fv_job', id);
       await dispatch(id, 'ask');
       poll();
     } catch (e) { go.disabled = false; info.textContent = ''; banner(e.message, send); }
   }
   screen(el('h1', {}, '이 사진들로 만들까요?'),
+    el('div', { class: 'row' }, fmt('shorts', '쇼츠 (세로·1분 이내)'), fmt('story', '일반 영상 (가로·앨범처럼)')),
     el('div', { class: 'grid' }, fs.map(f => el('div', { class: 'tile' }, el('img', { src: URL.createObjectURL(f), alt: '' })))),
-    fs.length === MAX && el('p', { class: 'muted' }, `${MAX}장까지만 써요.`),
+    all.length > fs.length && el('p', { class: 'muted' }, `${format === 'story' ? '일반 영상' : '쇼츠'}는 ${MAX[format]}장까지만 써요.`),
     el('div', { class: 'progress' }, bar), info, go,
     el('button', { class: 'ghost', onclick: home }, '다시 고르기'));
 }
@@ -394,15 +400,17 @@ function showOptions(O) {
       try { await putJson(job, 'choice.json', { option: i, title: title.value.trim() }); await dispatch(job, 'make'); shown = ''; poll(); }
       catch (e) { document.querySelectorAll('.opt button').forEach(b => b.disabled = false); banner(e.message, choose); }
     }
-    const n = o.scenes.reduce((a, sc) => a + sc.photos.length, 0);
+    const n = o.scenes.reduce((a, sc) => a + sc.photos.length, 0), shots = o.scenes.filter(sc => sc.photos.length);
+    const what = sc => sc.kind === 'chapter' ? `📖 ${sc.no}장 ${sc.heading || ''}` : sc.kind === 'title' ? `🎬 ${sc.heading}` : sc.kind === 'end' ? `💛 ${sc.heading}` : '';
     return el('div', { class: 'opt' + (o.recommended ? ' rec' : '') },
       o.recommended && el('span', { class: 'badge' }, '⭐ 추천'),
       el('h2', {}, `${emo} ${name}`), o.reason && el('p', {}, o.reason),
       el('p', { class: 'muted' }, `장면 ${o.scenes.length}개 · 사진 ${n}장 · 음악: ${MUSIC[o.music] || o.music}`),
-      el('div', { class: 'thumbs' }, o.scenes.map(sc => repoImg(sc.photos[0]))),
+      el('div', { class: 'thumbs' }, shots.map(sc => repoImg(sc.photos[0]))),
       el('label', {}, '영상 제목 (고칠 수 있어요)', title),
       el('details', {}, el('summary', {}, '장면 글자 보기'), o.scenes.map((sc, k) => el('div', { class: 'scene' },
-        repoImg(sc.photos[0]), el('span', {}, `${k + 1}. ${[sc.heading, sc.caption].filter(Boolean).join(' — ') || '(글자 없음)'}`)))),
+        sc.photos.length ? repoImg(sc.photos[0]) : null,
+        el('span', {}, `${k + 1}. ${sc.kind ? [what(sc), sc.caption].filter(Boolean).join(' — ') : [sc.heading, sc.caption].filter(Boolean).join(' — ') || '(글자 없음)'}`)))),
       el('button', { class: o.recommended ? 'primary' : '', onclick: choose }, '이걸로 만들기'));
   });
   screen(el('h1', {}, '어떤 느낌으로 만들까요?'), el('p', { class: 'muted' }, '세 가지 안 중 하나를 골라 주세요. 만드는 데 3~5분 걸려요.'), cards, jobBar());
